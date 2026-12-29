@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="学习监督" />
+<meta name="theme-color" content="#111111" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-180.png" />
 <title>今日学习进度 · 监督面板</title>
 <style>
   :root {
@@ -398,6 +402,116 @@
     font-size: 13px;
     padding: 24px 0;
   }
+  .live-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 13px;
+    border-radius: 13px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .live-bar.active {
+    border-color: rgba(22, 163, 74, 0.35);
+    background: var(--ok-bg);
+    color: var(--ok-fg);
+    font-weight: 600;
+  }
+  .live-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #A1A1AA;
+    flex-shrink: 0;
+  }
+  .live-bar.active .live-pulse {
+    background: var(--ok);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
+    animation: lp 1.6s infinite;
+  }
+  @keyframes lp {
+    0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55); }
+    70% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+  }
+  .streak-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .week-dots { display: flex; gap: 6px; align-items: center; }
+  .w-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background: var(--card-sub);
+  }
+  .w-dot.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .w-dot.partial { background: var(--warn-bg); border-color: rgba(217, 119, 6, 0.45); color: var(--warn-fg); }
+  .w-dot.today { border-color: var(--accent); color: var(--text); font-weight: 700; }
+  .w-dot.miss { background: #F4F4F5; color: var(--faint); }
+  .w-dot.future { opacity: 0.45; }
+  .cheer-banner {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--ok-bg);
+    color: var(--ok-fg);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .nudge-row {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0 4px;
+  }
+  .nudge-btn {
+    flex: 1;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .nudge-btn:active { opacity: 0.7; }
+  .toast-mini {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: #111;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+    z-index: 99;
+  }
+  .toast-mini.show { opacity: 1; }
 </style>
 </head>
 <body>
@@ -427,6 +541,11 @@
 
     <div class="date-strip" id="date-strip"></div>
 
+    <div class="live-bar" id="live-bar" style="display:none;">
+      <span class="live-pulse"></span>
+      <span id="live-text">状态同步中…</span>
+    </div>
+
     <div class="card">
       <div class="hero">
         <div class="ring-box">
@@ -447,6 +566,11 @@
         </div>
       </div>
       <div class="pbar-track"><div class="pbar-fill" id="pbar-fill" style="width:0%;"></div></div>
+      <div class="cheer-banner" id="cheer-banner" style="display:none;"></div>
+      <div class="streak-row" id="streak-row" style="display:none;">
+        <div>已连续保底达标 <b id="streak-num" style="color:var(--text);">0</b> 天</div>
+        <div class="week-dots" id="week-dots"></div>
+      </div>
     </div>
 
     <div class="card">
@@ -459,14 +583,20 @@
       <div id="tasks-container"></div>
     </div>
 
+    <div class="nudge-row">
+      <button class="nudge-btn" onclick="copyNudge('remind')">复制催学提醒</button>
+      <button class="nudge-btn" onclick="copyNudge('praise')">复制夸夸文案</button>
+    </div>
+
     <div class="foot">
-      <div id="foot-sync">数据每 30 秒自动检查更新</div>
+      <div id="foot-sync">数据每 30 秒自动检查更新 · 可「分享 → 添加到主屏幕」</div>
       <div>
         <span>端到端加密只读面板</span> ·
         <button class="link-btn" onclick="forgetKey()">锁定退出</button>
       </div>
     </div>
   </div>
+  <div class="toast-mini" id="toast-mini"></div>
 
 <script>
 const RING_LEN = 2 * Math.PI * 37;
@@ -573,8 +703,52 @@ function renderDay() {
   const s = day.summary;
   const isToday = selectedDate === decryptedData.study_date;
 
+  const cd = decryptedData.exam_countdown_days;
+  const cdTag = (typeof cd === "number" && cd >= 0) ? ` · 距考试 ${cd} 天` : "";
   document.getElementById("date-sub").textContent =
-    `${day.date} ${day.weekday}` + (isToday ? ` · 今日清单（0${decryptedData.cutoff_hour || 4}:00 换日）` : " · 历史/预告查看");
+    `${day.date} ${day.weekday}` + (isToday ? ` · 今日清单${cdTag}` : " · 历史/预告查看");
+
+  // Live focus status bar
+  const liveBar = document.getElementById("live-bar");
+  const liveText = document.getElementById("live-text");
+  const lf = decryptedData.live_focus || {};
+  const lastF = decryptedData.last_focus || {};
+  if (lf.running) {
+    liveBar.style.display = "flex";
+    liveBar.classList.add("active");
+    const extra = lf.task_title ? ` · ${lf.task_title}` : "";
+    const rem = lf.remain_min ? `（约剩 ${lf.remain_min}m）` : "";
+    liveText.textContent = `正在专注：${lf.subject_name || "学习"}${extra}${rem}`;
+  } else if (lastF.time && lastF.minutes) {
+    liveBar.style.display = "flex";
+    liveBar.classList.remove("active");
+    liveText.textContent = `最近完成：${lastF.date === decryptedData.study_date ? "" : (lastF.date ? lastF.date.slice(5) + " " : "")}${lastF.time} ${lastF.subject_name || "学习"}（${lastF.minutes}m）`;
+  } else {
+    liveBar.style.display = "none";
+  }
+
+  // Cheer banner & weekly streak dots
+  const cheer = document.getElementById("cheer-banner");
+  if (s.total > 0 && s.done === s.total) {
+    cheer.style.display = "block";
+    cheer.textContent = "🎉 今日全部任务已通关，可以安心休息啦！";
+  } else if (s.must_total > 0 && s.must_done >= s.must_total) {
+    cheer.style.display = "block";
+    cheer.textContent = "✓ 今日保底已通关！剩下的冲刺算超额加分";
+  } else {
+    cheer.style.display = "none";
+  }
+  const sRow = document.getElementById("streak-row");
+  const wDots = decryptedData.week_dots || [];
+  if (wDots.length) {
+    sRow.style.display = "flex";
+    document.getElementById("streak-num").textContent = String(decryptedData.streak_days || 0);
+    document.getElementById("week-dots").innerHTML = wDots.map(w =>
+      `<span class="w-dot ${w.status}" title="${w.date}">${w.label}</span>`
+    ).join("");
+  } else {
+    sRow.style.display = "none";
+  }
 
   const pct = Math.max(0, Math.min(100, s.pct || 0));
   document.getElementById("hero-pct").textContent = pct + "%";
@@ -725,6 +899,31 @@ function forgetKey() {
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   document.getElementById("pass-input").value = "";
   showLock("");
+}
+
+function showMiniToast(msg) {
+  const el = document.getElementById("toast-mini");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 1900);
+}
+
+function copyNudge(kind) {
+  const d = decryptedData && decryptedData.days ? decryptedData.days[decryptedData.study_date] : null;
+  const s = d ? d.summary : { must_done: 0, must_total: 0, done: 0, total: 0 };
+  const left = Math.max(0, (s.must_total || 0) - (s.must_done || 0));
+  const text = kind === "praise"
+    ? `今天已完成 ${s.done}/${s.total} 项任务啦，继续保持，你超棒！`
+    : (left > 0 ? `督促一下～今天保底还差 ${left} 项没打勾，快去专心学一小会吧！` : `今日保底已经通关了，冲刺项看状态随缘收尾～`);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showMiniToast("已复制，去钉钉群粘贴发送吧")).catch(() => showMiniToast(text));
+  } else {
+    const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    t.remove();
+    showMiniToast("已复制，去钉钉群粘贴发送吧");
+  }
 }
 
 document.getElementById("pass-input").addEventListener("keydown", e => {
