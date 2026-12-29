@@ -1,0 +1,7 @@
+# Local secrets & runtime logs (NEVER commit!)
+config.local.json
+sync.log
+__pycache__/
+*.py[cod]
+*.tmp
+.DS_Store

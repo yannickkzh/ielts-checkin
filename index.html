@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<title>今日学习进度 · 监督面板</title>
+<style>
+  :root {
+    --bg: #F6F6F7;
+    --card: #FFFFFF;
+    --card-sub: #F9F9FB;
+    --border: #E8E8EC;
+    --text: #111111;
+    --muted: #6E6E73;
+    --faint: #98989F;
+    --accent: #111111;
+    --accent-fg: #FFFFFF;
+    --ok: #16A34A;
+    --ok-bg: #ECFDF3;
+    --ok-fg: #15803D;
+    --warn: #D97706;
+    --warn-bg: #FFFBEB;
+    --warn-fg: #B45309;
+    --must-bg: #111111;
+    --must-fg: #FFFFFF;
+    --boost-bg: #F2F2F5;
+    --boost-fg: #55555A;
+    --ring-track: #ECECF0;
+    --shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0C0C0E;
+      --card: #161618;
+      --card-sub: #1C1C1F;
+      --border: #27272B;
+      --text: #F5F5F7;
+      --muted: #9A9AA2;
+      --faint: #686870;
+      --accent: #F5F5F7;
+      --accent-fg: #111111;
+      --ok: #22C55E;
+      --ok-bg: rgba(34, 197, 94, 0.14);
+      --ok-fg: #4ADE80;
+      --warn: #F59E0B;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-fg: #FBBF24;
+      --must-bg: #F5F5F7;
+      --must-fg: #111111;
+      --boost-bg: #26262B;
+      --boost-fg: #B8B8C0;
+      --ring-track: #27272C;
+      --shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 18px 16px 40px;
+  }
+  /* Header */
+  .top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .title-block h1 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: -0.02em;
+  }
+  .title-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    flex-shrink: 0;
+  }
+  .refresh-btn:active { transform: scale(0.96); }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    flex-shrink: 0;
+  }
+  .dot.busy { background: var(--warn); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  /* Card */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+  }
+
+  /* Hero progress */
+  .hero {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .ring-box {
+    position: relative;
+    width: 88px;
+    height: 88px;
+    flex-shrink: 0;
+  }
+  .ring-box svg { width: 88px; height: 88px; transform: rotate(-90deg); }
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ring-pct {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+  .ring-lbl {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .hero-info { flex: 1; min-width: 0; }
+  .mood-pill {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--card-sub);
+    color: var(--text);
+    border: 1px solid var(--border);
+    margin-bottom: 7px;
+  }
+  .mood-pill.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+  .mood-pill.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: transparent; }
+  .hero-main {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hero-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .hero-stats b { color: var(--text); font-weight: 600; }
+
+  /* Linear progress bar */
+  .pbar-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--ring-track);
+    overflow: hidden;
+    margin-top: 14px;
+  }
+  .pbar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 0.35s ease;
+  }
+  .pbar-fill.full { background: var(--ok); }
+
+  /* Date strip & filter bar */
+  .date-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    margin-bottom: 12px;
+  }
+  .date-pill {
+    flex-shrink: 0;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .date-pill.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+  }
+  .filters {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .f-btn {
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .f-btn.active {
+    background: var(--card-sub);
+    color: var(--text);
+    border-color: var(--text);
+  }
+
+  /* Slot groups */
+  .slot-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 4px 2px 8px;
+  }
+  .slot-group + .slot-group { margin-top: 14px; }
+  .task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 13px;
+    background: var(--card-sub);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    transition: opacity 0.2s;
+  }
+  .task-item.done { opacity: 0.6; }
+  .chk {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.8px solid var(--faint);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 1px;
+    flex-shrink: 0;
+  }
+  .task-item.done .chk {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #FFFFFF;
+  }
+  .t-body { flex: 1; min-width: 0; }
+  .t-title {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.42;
+    word-break: break-word;
+  }
+  .task-item.done .t-title { text-decoration: line-through; }
+  .t-crit {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+  .t-tags {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 7px;
+  }
+  .badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    line-height: 1.3;
+  }
+  .badge.must { background: var(--must-bg); color: var(--must-fg); }
+  .badge.boost { background: var(--boost-bg); color: var(--boost-fg); border: 1px dashed var(--border); }
+  .badge.subj { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+
+  .foot {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--faint);
+    margin-top: 14px;
+    line-height: 1.6;
+  }
+  .link-btn {
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-size: 11.5px;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+
+  /* Lock screen */
+  .lock-screen {
+    max-width: 360px;
+    margin: 14vh auto 0;
+    text-align: center;
+  }
+  .lock-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+  .lock-input {
+    width: 100%;
+    height: 42px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--card-sub);
+    color: var(--text);
+    font-size: 15px;
+    text-align: center;
+    letter-spacing: 0.08em;
+    outline: none;
+    margin-top: 14px;
+  }
+  .lock-input:focus { border-color: var(--text); }
+  .lock-btn {
+    width: 100%;
+    height: 42px;
+    border-radius: 11px;
+    border: none;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 14.5px;
+    font-weight: 600;
+    margin-top: 10px;
+    cursor: pointer;
+  }
+  .lock-err {
+    color: #DC2626;
+    font-size: 12.5px;
+    margin-top: 8px;
+    min-height: 18px;
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 24px 0;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap" id="app-lock" style="display:none;">
+    <div class="card lock-screen">
+      <div class="lock-icon">✓</div>
+      <div style="font-size:18px;font-weight:700;">今日学习监督</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:6px;">请输入访问口令解锁每日任务进度</div>
+      <input type="password" class="lock-input" id="pass-input" placeholder="输入口令" autocomplete="off" />
+      <button class="lock-btn" id="unlock-btn" onclick="handleManualUnlock()">解锁查看</button>
+      <div class="lock-err" id="lock-err"></div>
+      <div style="font-size:11px;color:var(--faint);margin-top:8px;">端到端 AES-256-GCM 加密 · 仅用于只读监督</div>
+    </div>
+  </div>
+
+  <div class="wrap" id="app-main" style="display:none;">
+    <header class="top">
+      <div class="title-block">
+        <h1>今日学习监督</h1>
+        <div class="title-sub" id="date-sub">加载中…</div>
+      </div>
+      <button class="refresh-btn" onclick="refreshNow(true)">
+        <span class="dot" id="sync-dot"></span>
+        <span id="sync-label">刷新</span>
+      </button>
+    </header>
+
+    <div class="date-strip" id="date-strip"></div>
+
+    <div class="card">
+      <div class="hero">
+        <div class="ring-box">
+          <svg viewBox="0 0 88 88">
+            <circle cx="44" cy="44" r="37" fill="none" stroke="var(--ring-track)" stroke-width="7" />
+            <circle id="ring-arc" cx="44" cy="44" r="37" fill="none" stroke="var(--accent)" stroke-width="7"
+                    stroke-linecap="round" stroke-dasharray="232.48" stroke-dashoffset="232.48" />
+          </svg>
+          <div class="ring-center">
+            <div class="ring-pct" id="hero-pct">0%</div>
+            <div class="ring-lbl">按时长</div>
+          </div>
+        </div>
+        <div class="hero-info">
+          <span class="mood-pill" id="mood-pill">同步中</span>
+          <div class="hero-main" id="hero-main">已完成 0 / 0 项</div>
+          <div class="hero-stats" id="hero-stats"></div>
+        </div>
+      </div>
+      <div class="pbar-track"><div class="pbar-fill" id="pbar-fill" style="width:0%;"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="filters">
+        <button class="f-btn active" data-f="all" onclick="setFilter('all')">全部</button>
+        <button class="f-btn" data-f="todo" onclick="setFilter('todo')">未完成</button>
+        <button class="f-btn" data-f="must" onclick="setFilter('must')">保底必做</button>
+        <button class="f-btn" data-f="done" onclick="setFilter('done')">已完成</button>
+      </div>
+      <div id="tasks-container"></div>
+    </div>
+
+    <div class="foot">
+      <div id="foot-sync">数据每 30 秒自动检查更新</div>
+      <div>
+        <span>端到端加密只读面板</span> ·
+        <button class="link-btn" onclick="forgetKey()">锁定退出</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const RING_LEN = 2 * Math.PI * 37;
+const KEY_STORAGE = "ielts_monitor_passcode_v1";
+const REPO_RAW_API = "https://api.github.com/repos/yannickkzh/ielts-checkin/contents/status.enc.json";
+
+let currentPasscode = "";
+let decryptedData = null;
+let selectedDate = "";
+let currentFilter = "all";
+let pollTimer = null;
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function decryptEnvelope(env, passcode) {
+  const salt = b64ToBytes(env.salt);
+  const iv = b64ToBytes(env.iv);
+  const ct = b64ToBytes(env.ct);
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey("raw", enc.encode(passcode), "PBKDF2", false, ["deriveKey"]);
+  const aesKey = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: env.iter || 200000, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"]
+  );
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ct);
+  return JSON.parse(new TextDecoder("utf-8").decode(pt));
+}
+
+async function fetchEnvelope(preferInstant) {
+  if (preferInstant) {
+    try {
+      const r = await fetch(REPO_RAW_API + "?t=" + Date.now(), {
+        headers: { Accept: "application/vnd.github.raw" },
+        cache: "no-store",
+      });
+      if (r.ok) return await r.json();
+    } catch (e) {}
+  }
+  const r2 = await fetch("./status.enc.json?t=" + Date.now(), { cache: "no-store" });
+  if (!r2.ok) throw new Error("HTTP " + r2.status);
+  return await r2.json();
+}
+
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function timeAgo(isoStr) {
+  if (!isoStr) return "未知时间";
+  const t = new Date(isoStr).getTime();
+  if (isNaN(t)) return isoStr;
+  const diffSec = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (diffSec < 60) return "刚刚";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
+  return `${Math.floor(diffSec / 86400)} 天前`;
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll(".f-btn").forEach(b => b.classList.toggle("active", b.dataset.f === f));
+  renderDay();
+}
+
+function pickDate(ds) {
+  selectedDate = ds;
+  renderDay();
+}
+
+function renderDateStrip() {
+  const days = decryptedData.days || {};
+  const keys = Object.keys(days).sort();
+  const today = decryptedData.study_date;
+  const strip = document.getElementById("date-strip");
+  strip.innerHTML = keys.map(ds => {
+    const info = days[ds];
+    const s = info.summary || {};
+    let tag = info.label;
+    if (ds === today) tag = `今天 ${info.label}`;
+    else {
+      const diff = Math.round((new Date(ds + "T00:00:00") - new Date(today + "T00:00:00")) / 86400000);
+      if (diff === -1) tag = `昨天 ${info.label}`;
+      if (diff === 1) tag = `明天 ${info.label}`;
+    }
+    return `<button class="date-pill ${ds === selectedDate ? "active" : ""}" onclick="pickDate('${ds}')">${tag} · ${s.done || 0}/${s.total || 0}</button>`;
+  }).join("");
+}
+
+function renderDay() {
+  if (!decryptedData || !decryptedData.days) return;
+  const days = decryptedData.days;
+  if (!selectedDate || !days[selectedDate]) selectedDate = decryptedData.study_date;
+  renderDateStrip();
+
+  const day = days[selectedDate];
+  const s = day.summary;
+  const isToday = selectedDate === decryptedData.study_date;
+
+  document.getElementById("date-sub").textContent =
+    `${day.date} ${day.weekday}` + (isToday ? ` · 今日清单（0${decryptedData.cutoff_hour || 4}:00 换日）` : " · 历史/预告查看");
+
+  const pct = Math.max(0, Math.min(100, s.pct || 0));
+  document.getElementById("hero-pct").textContent = pct + "%";
+  const arc = document.getElementById("ring-arc");
+  arc.style.strokeDasharray = RING_LEN.toFixed(2);
+  arc.style.strokeDashoffset = (RING_LEN * (1 - pct / 100)).toFixed(2);
+  arc.style.stroke = pct >= 100 ? "var(--ok)" : "var(--accent)";
+
+  const fill = document.getElementById("pbar-fill");
+  fill.style.width = pct + "%";
+  fill.classList.toggle("full", pct >= 100);
+
+  const mood = document.getElementById("mood-pill");
+  mood.className = "mood-pill";
+  if (s.total === 0) {
+    mood.textContent = "今日暂无任务";
+  } else if (s.done === s.total) {
+    mood.textContent = "今日全部通关 ✓";
+    mood.classList.add("ok");
+  } else if (s.must_total > 0 && s.must_done >= s.must_total) {
+    mood.textContent = "保底已达标 ✓";
+    mood.classList.add("ok");
+  } else if (s.done === 0) {
+    mood.textContent = isToday ? "还没开动，可以督促一下" : "未完成";
+    mood.classList.add("warn");
+  } else {
+    mood.textContent = `稳步推进中 · 剩 ${s.must_total - s.must_done} 项保底`;
+  }
+
+  document.getElementById("hero-main").textContent = `已完成 ${s.done} / ${s.total} 项`;
+  document.getElementById("hero-stats").innerHTML = `
+    <span>保底 <b>${s.must_done}/${s.must_total}</b></span>
+    <span>冲刺 <b>${s.boost_done}/${s.boost_total}</b></span>
+    <span>时长 <b>${s.done_minutes}/${s.total_minutes}m</b></span>
+  `;
+
+  // Filter tasks
+  let list = (day.tasks || []).slice();
+  if (currentFilter === "todo") list = list.filter(t => !t.done);
+  else if (currentFilter === "must") list = list.filter(t => t.priority === "must");
+  else if (currentFilter === "done") list = list.filter(t => t.done);
+
+  const cont = document.getElementById("tasks-container");
+  if (!list.length) {
+    cont.innerHTML = `<div class="empty">${currentFilter === "todo" ? "当前筛选下没有未完成任务" : "暂无任务"}</div>`;
+  } else {
+    const order = ["上午", "下午", "晚间", "待安排"];
+    const groups = new Map();
+    order.forEach(k => groups.set(k, []));
+    list.forEach(t => {
+      const k = order.includes(t.slot) ? t.slot : "待安排";
+      groups.get(k).push(t);
+    });
+    const html = [];
+    for (const k of order) {
+      const items = groups.get(k);
+      if (!items.length) continue;
+      const gDone = items.filter(x => x.done).length;
+      const gMin = items.reduce((a, x) => a + x.minutes, 0);
+      const rows = items.map(t => `
+        <div class="task-item ${t.done ? "done" : ""}">
+          <div class="chk">${t.done ? "✓" : ""}</div>
+          <div class="t-body">
+            <div class="t-title">${esc(t.title)}</div>
+            ${t.criteria ? `<div class="t-crit">达标线：${esc(t.criteria)}</div>` : ""}
+            <div class="t-tags">
+              <span class="badge ${t.priority}">${t.priority === "must" ? "保底" : "冲刺"}</span>
+              <span class="badge subj">${esc(t.subject_name)}</span>
+              <span class="badge subj">${t.minutes}m</span>
+            </div>
+          </div>
+        </div>`).join("");
+      html.push(`<div class="slot-group"><div class="slot-head"><span>${k}</span><span>${gDone}/${items.length} 项 · ${gMin}m</span></div>${rows}</div>`);
+    }
+    cont.innerHTML = html.join("");
+  }
+
+  const syncText = `最后同步：${(decryptedData.synced_at || "").replace("T", " ")}（${timeAgo(decryptedData.synced_at)}）`;
+  document.getElementById("foot-sync").textContent = syncText + " · 每 30 秒自动检查更新";
+}
+
+function showLock(errMsg) {
+  document.getElementById("app-main").style.display = "none";
+  document.getElementById("app-lock").style.display = "block";
+  document.getElementById("lock-err").textContent = errMsg || "";
+}
+
+function showMain() {
+  document.getElementById("app-lock").style.display = "none";
+  document.getElementById("app-main").style.display = "block";
+}
+
+async function tryUnlock(passcode, preferInstant) {
+  const env = await fetchEnvelope(preferInstant);
+  const data = await decryptEnvelope(env, passcode);
+  currentPasscode = passcode;
+  decryptedData = data;
+  try { localStorage.setItem(KEY_STORAGE, passcode); } catch (e) {}
+  showMain();
+  renderDay();
+  if (!pollTimer) {
+    pollTimer = setInterval(() => refreshNow(false), 30000);
+  }
+}
+
+async function handleManualUnlock() {
+  const inp = document.getElementById("pass-input");
+  const code = inp.value.trim();
+  if (!code) { showLock("请输入访问口令"); return; }
+  const btn = document.getElementById("unlock-btn");
+  btn.disabled = true; btn.textContent = "解密中…";
+  try {
+    await tryUnlock(code, true);
+  } catch (e) {
+    showLock("口令不正确或数据暂时无法读取");
+  } finally {
+    btn.disabled = false; btn.textContent = "解锁查看";
+  }
+}
+
+async function refreshNow(preferInstant) {
+  if (!currentPasscode) return;
+  const dot = document.getElementById("sync-dot");
+  const lbl = document.getElementById("sync-label");
+  dot.classList.add("busy");
+  lbl.textContent = "同步中";
+  try {
+    const env = await fetchEnvelope(preferInstant);
+    const data = await decryptEnvelope(env, currentPasscode);
+    const prevDate = decryptedData && decryptedData.study_date;
+    decryptedData = data;
+    if (selectedDate === prevDate) selectedDate = data.study_date;
+    renderDay();
+    lbl.textContent = "已更新";
+    setTimeout(() => { lbl.textContent = "刷新"; }, 1200);
+  } catch (e) {
+    lbl.textContent = "重试";
+  } finally {
+    dot.classList.remove("busy");
+  }
+}
+
+function forgetKey() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  currentPasscode = "";
+  decryptedData = null;
+  try { localStorage.removeItem(KEY_STORAGE); } catch (e) {}
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  document.getElementById("pass-input").value = "";
+  showLock("");
+}
+
+document.getElementById("pass-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") handleManualUnlock();
+});
+
+(async function init() {
+  // Support 1-tap unlock via URL fragment `#k=<passcode>` (hash is never sent to server)
+  let initialCode = "";
+  const m = location.hash.match(/[#&]k=([^&]+)/);
+  if (m) {
+    initialCode = decodeURIComponent(m[1]);
+  } else {
+    try { initialCode = localStorage.getItem(KEY_STORAGE) || ""; } catch (e) {}
+  }
+
+  if (initialCode) {
+    try {
+      await tryUnlock(initialCode, false);
+      return;
+    } catch (e) {
+      showLock("链接中的口令已失效或网络异常，请重新输入");
+      return;
+    }
+  }
+  showLock("");
+})();
+</script>
+</body>
+</html>
