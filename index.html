@@ -509,6 +509,49 @@
   }
   .sleep-pill.good { background: var(--ok-bg); border-color: rgba(22, 163, 74, 0.3); color: var(--ok-fg); }
   .sleep-pill.low { background: var(--warn-bg); border-color: rgba(217, 119, 6, 0.35); color: var(--warn-fg); }
+  .hm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .hm-legend {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .hm-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18px, 1fr));
+    gap: 5px;
+  }
+  .hm-cell {
+    aspect-ratio: 1 / 1;
+    border-radius: 5px;
+    background: #F1F1F4;
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.1s ease;
+  }
+  .hm-cell.l1 { background: #DCFCE7; border-color: #BBF7D0; }
+  .hm-cell.l2 { background: #86EFAC; border-color: #4ADE80; }
+  .hm-cell.l3 { background: #22C55E; border-color: #16A34A; }
+  .hm-cell.l4 { background: #15803D; border-color: #166534; }
+  .hm-cell.future { opacity: 0.48; }
+  .hm-cell.sel { outline: 2px solid var(--accent); outline-offset: 1px; transform: scale(1.06); }
+  .hm-cell.today-ring { box-shadow: inset 0 0 0 1.5px var(--text); }
+  .hm-meta {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+    min-height: 16px;
+  }
   .toast-mini {
     position: fixed;
     left: 50%;
@@ -587,6 +630,15 @@
       </div>
     </div>
 
+    <div class="card" id="hm-card" style="display:none;">
+      <div class="hm-head">
+        <span>打卡热力图</span>
+        <span class="hm-legend">少 <i class="hm-cell" style="width:11px;height:11px;display:inline-block;"></i><i class="hm-cell l1" style="width:11px;height:11px;display:inline-block;"></i><i class="hm-cell l2" style="width:11px;height:11px;display:inline-block;"></i><i class="hm-cell l3" style="width:11px;height:11px;display:inline-block;"></i><i class="hm-cell l4" style="width:11px;height:11px;display:inline-block;"></i> 多</span>
+      </div>
+      <div class="hm-grid" id="hm-grid"></div>
+      <div class="hm-meta" id="hm-meta">点任意高亮格子可查看对应日期的任务详情</div>
+    </div>
+
     <div class="card">
       <div class="filters">
         <button class="f-btn active" data-f="all" onclick="setFilter('all')">全部</button>
@@ -603,7 +655,7 @@
     </div>
 
     <div class="foot">
-      <div id="foot-sync">数据每 30 秒自动检查更新 · 可「分享 → 添加到主屏幕」</div>
+      <div id="foot-sync">数据每 1 分钟自动检查更新 · 可「分享 → 添加到主屏幕」</div>
       <div>
         <span>端到端加密只读面板</span> ·
         <button class="link-btn" onclick="forgetKey()">锁定退出</button>
@@ -616,7 +668,7 @@
 <script>
 const RING_LEN = 2 * Math.PI * 37;
 const KEY_STORAGE = "ielts_monitor_passcode_v1";
-const REPO_RAW_API = "https://api.github.com/repos/yannickkzh/ielts-checkin/contents/status.enc.json";
+const REPO_RAW_URL = "https://raw.githubusercontent.com/yannickkzh/ielts-checkin/main/status.enc.json";
 
 let currentPasscode = "";
 let decryptedData = null;
@@ -651,10 +703,7 @@ async function decryptEnvelope(env, passcode) {
 async function fetchEnvelope(preferInstant) {
   if (preferInstant) {
     try {
-      const r = await fetch(REPO_RAW_API + "?t=" + Date.now(), {
-        headers: { Accept: "application/vnd.github.raw" },
-        cache: "no-store",
-      });
+      const r = await fetch(REPO_RAW_URL + "?t=" + Date.now(), { cache: "no-store" });
       if (r.ok) return await r.json();
     } catch (e) {}
   }
@@ -765,6 +814,25 @@ function renderDay() {
     sRow.style.display = "none";
   }
 
+  // Mini Heatmap
+  const hmCard = document.getElementById("hm-card");
+  const hmList = decryptedData.heatmap || [];
+  if (hmList.length) {
+    hmCard.style.display = "block";
+    const grid = document.getElementById("hm-grid");
+    grid.innerHTML = hmList.map(h => {
+      const cls = ["hm-cell"];
+      if (h.level > 0) cls.push("l" + h.level);
+      if (h.is_future) cls.push("future");
+      if (h.date === selectedDate) cls.push("sel");
+      if (h.date === decryptedData.study_date) cls.push("today-ring");
+      const tip = `${h.label} · ${h.total ? `${h.done}/${h.total}项` : "无任务"}${h.hours ? ` · ${h.hours}h` : ""}`;
+      return `<div class="${cls.join(" ")}" title="${tip}" onclick="tapHeatmapDay('${h.date}', '${esc(tip)}')"></div>`;
+    }).join("");
+  } else {
+    hmCard.style.display = "none";
+  }
+
   const pct = Math.max(0, Math.min(100, s.pct || 0));
   document.getElementById("hero-pct").textContent = pct + "%";
   const arc = document.getElementById("ring-arc");
@@ -857,7 +925,7 @@ function renderDay() {
   }
 
   const syncText = `最后同步：${(decryptedData.synced_at || "").replace("T", " ")}（${timeAgo(decryptedData.synced_at)}）`;
-  document.getElementById("foot-sync").textContent = syncText + " · 每 30 秒自动检查更新";
+  document.getElementById("foot-sync").textContent = syncText + " · 每 1 分钟自动检查更新";
 }
 
 function showLock(errMsg) {
@@ -880,7 +948,7 @@ async function tryUnlock(passcode, preferInstant) {
   showMain();
   renderDay();
   if (!pollTimer) {
-    pollTimer = setInterval(() => refreshNow(false), 30000);
+    pollTimer = setInterval(() => refreshNow(true), 60000);
   }
 }
 
@@ -929,6 +997,15 @@ function forgetKey() {
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   document.getElementById("pass-input").value = "";
   showLock("");
+}
+
+function tapHeatmapDay(ds, tip) {
+  const meta = document.getElementById("hm-meta");
+  if (meta) meta.textContent = tip;
+  if (decryptedData && decryptedData.days && decryptedData.days[ds]) {
+    selectedDate = ds;
+    renderDay();
+  }
 }
 
 function showMiniToast(msg) {
