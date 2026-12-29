@@ -1,0 +1,50 @@
+name: Scheduled DingTalk Notifications
+
+on:
+  schedule:
+    # Beijing Time (UTC+8)
+    - cron: "30 1 * * *"   # 09:30 Morning checklist
+    - cron: "0 8 * * *"    # 16:00 Gentle nudge (only if 0 done)
+    - cron: "30 15 * * *"  # 23:30 Nightly summary
+    - cron: "0 13 * * 0"   # Sunday 21:00 Weekly summary
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Notification mode to trigger"
+        required: true
+        default: "test"
+        type: choice
+        options:
+          - test
+          - morning
+          - nudge
+          - nightly
+          - weekly
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install cryptography
+        run: pip install --quiet cryptography
+
+      - name: Send scheduled DingTalk card
+        env:
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          DINGTALK_SECRET: ${{ secrets.DINGTALK_SECRET }}
+          MONITOR_PASSCODE: ${{ secrets.MONITOR_PASSCODE }}
+          MONITOR_BASE_URL: https://yannickkzh.github.io/ielts-checkin/
+          EVENT_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || '' }}
+        run: python scripts/send_scheduled.py
